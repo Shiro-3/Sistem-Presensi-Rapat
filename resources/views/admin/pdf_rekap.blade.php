@@ -19,6 +19,7 @@
         .kop .unit { font-size: 16px; line-height: 1.15; font-weight: bold; text-transform: uppercase; color: #0000ff; }
         .kop .alamat { font-size: 10px; line-height: 1.2; color: #333; }
         .kop .kontak1, .kop .kontak2 { font-size: 10px; line-height: 1.2; color: #333; }
+        .kop .biru { color: #0000ff; }
 
         h1.judul { text-align: center; font-size: 13px; margin: 0 0 12px; text-transform: uppercase; text-decoration: underline; }
 
@@ -43,6 +44,17 @@
     </style>
 </head>
 <body>
+    @php
+        // Warnai alamat laman (www.../https://...) dan surel menjadi biru.
+        // Teks di-escape dulu, jadi hanya <span> dari fungsi ini yang berisi HTML.
+        $warnai = function (?string $teks): string {
+            return preg_replace_callback(
+                '~((?:https?://|www\.)\S*[^\s.,;:!?)\]])|([A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})~',
+                fn ($m) => '<span class="biru">' . $m[0] . '</span>',
+                e((string) $teks)
+            );
+        };
+    @endphp
 
     {{-- Kop instansi --}}
         <table class="kop">
@@ -54,9 +66,9 @@
                     <div class="nama1">{!! str_replace('|', '<br>', e($instansi['nama1'])) !!}</div>
                     <div class="nama2">{!! str_replace('|', '<br>', e($instansi['nama2'])) !!}</div>
                     <div class="unit">{!! str_replace('|', '<br>', e($instansi['unit'])) !!}</div>
-                    <div class="alamat">{{ $instansi['alamat'] }}</div>
-                    <div class="kontak1">{{ $instansi['kontak1'] }}</div>
-                    <div class="kontak2">{{ $instansi['kontak2'] }}</div>
+                    <div class="alamat">{!! $warnai($instansi['alamat']) !!}</div>
+                    <div class="kontak1">{!! $warnai($instansi['kontak1']) !!}</div>
+                    <div class="kontak2">{!! $warnai($instansi['kontak2']) !!}</div>
                 </td>
                 <td class="logo"></td>
             </tr>
