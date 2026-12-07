@@ -9,13 +9,23 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class AdminController extends Controller
 {
+    private const DOKUMEN_RAPAT = [
+        'undangan' => ['path' => 'undangan_path', 'name' => 'undangan_name', 'label' => 'Undangan'],
+        'notulensi' => ['path' => 'notulensi_path', 'name' => 'notulensi_name', 'label' => 'Notulensi'],
+    ];
+
+    private const FOTO_RAPAT = ['path' => 'foto_rapat_path', 'name' => 'foto_rapat_name', 'label' => 'Foto Bukti Rapat'];
+
     private const FILTERS = [
         'semua'   => 'Semua',
         'aktif'   => 'Aktif',
@@ -90,6 +100,103 @@ class AdminController extends Controller
             ->paginate(25);
 
         return view('admin.show', compact('rapat', 'absensis'));
+    }
+
+    /** Upload atau ganti dokumen pada satu rapat. */
+    public function uploadDokumen(Request $request, int $id, string $jenis): RedirectResponse
+    {
+        $dokumen = self::DOKUMEN_RAPAT[$jenis] ?? abort(404);
+        $rules = [
+            'dokumen' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+            'jenis_dokumen' => ['required', 'in:undangan,notulensi', "in:{$jenis}"],
+            'foto_rapat' => $jenis === 'notulensi'
+                ? ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']
+                : ['prohibited'],
+        ];
+        $data = $request->validate($rules, [
+            'dokumen.required' => 'Pilih file PDF, DOC, atau DOCX terlebih dahulu.',
+            'dokumen.file' => 'File yang dipilih tidak valid.',
+            'dokumen.mimes' => 'Dokumen harus berformat PDF, DOC, atau DOCX.',
+            'dokumen.max' => 'Ukuran dokumen maksimal 10 MB.',
+            'foto_rapat.required' => 'Pilih foto bukti rapat terlebih dahulu.',
+            'foto_rapat.image' => 'File bukti harus berupa gambar.',
+            'foto_rapat.mimes' => 'Foto bukti harus berformat JPG, PNG, atau WebP.',
+            'foto_rapat.max' => 'Ukuran foto maksimal 5 MB.',
+        ]);
+
+        $rapat = Rapat::findOrFail($id);
+        $file = $data['dokumen'];
+        $pathBaru = $file->store("rapat/{$rapat->id}/dokumen", 'local');
+        $foto = $data['foto_rapat'] ?? null;
+        $fotoPathBaru = null;
+
+        if ($pathBaru === false) {
+            return back()
+                ->withInput(['jenis_dokumen' => $jenis])
+                ->withErrors(['dokumen' => 'Dokumen gagal disimpan. Silakan coba lagi.']);
+        }
+
+        if ($foto) {
+            $fotoPathBaru = $foto->store("rapat/{$rapat->id}/dokumen", 'local');
+
+            if ($fotoPathBaru === false) {
+                Storage::disk('local')->delete($pathBaru);
+
+                return back()
+                    ->withInput(['jenis_dokumen' => $jenis])
+                    ->withErrors(['foto_rapat' => 'Foto bukti gagal disimpan. Silakan coba lagi.']);
+            }
+        }
+
+        $namaAsli = $this->namaFileAman($file, "{$jenis}.{$file->extension()}");
+        $pathLama = $rapat->{$dokumen['path']};
+        $fotoPathLama = $jenis === 'notulensi' ? $rapat->foto_rapat_path : null;
+
+        try {
+            $rapat->{$dokumen['path']} = $pathBaru;
+            $rapat->{$dokumen['name']} = $namaAsli;
+
+            if ($foto) {
+                $rapat->foto_rapat_path = $fotoPathBaru;
+                $rapat->foto_rapat_name = $this->namaFileAman($foto, "foto-rapat.{$foto->extension()}");
+            }
+
+            $rapat->save();
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete(array_filter([$pathBaru, $fotoPathBaru]));
+            throw $exception;
+        }
+
+        Storage::disk('local')->delete(array_filter([$pathLama, $fotoPathLama]));
+
+        return redirect()
+            ->route('admin.rapat.show', $rapat->id)
+            ->with('success', "Dokumen {$dokumen['label']} berhasil diunggah.");
+    }
+
+    /** Unduh salah satu dokumen yang terhubung ke rapat. */
+    public function downloadDokumen(int $id, string $jenis)
+    {
+        $dokumen = $jenis === 'foto'
+            ? self::FOTO_RAPAT
+            : (self::DOKUMEN_RAPAT[$jenis] ?? abort(404));
+        $rapat = Rapat::findOrFail($id);
+        $path = $rapat->{$dokumen['path']};
+
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->download($path, $rapat->{$dokumen['name']}, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function namaFileAman(UploadedFile $file, string $fallback): string
+    {
+        $name = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+        $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?: $fallback;
+
+        return mb_substr($name, 0, 240);
     }
 
     /** Menyajikan gambar tanda tangan (hanya untuk admin yang login) */
@@ -235,11 +342,14 @@ class AdminController extends Controller
     public function destroy(Request $request, int $id): RedirectResponse
     {
         $rapat = Rapat::findOrFail($id);
+        $dokumenPaths = array_filter([$rapat->undangan_path, $rapat->notulensi_path, $rapat->foto_rapat_path]);
 
         DB::transaction(function () use ($rapat) {
             $rapat->absensis()->delete();
             $rapat->delete();
         });
+
+        Storage::disk('local')->delete($dokumenPaths);
 
         return $this->kembaliKeDashboard($request)
             ->with('success', "Rapat \"{$rapat->judul_rapat}\" berhasil dihapus.");
@@ -255,11 +365,21 @@ class AdminController extends Controller
             'ids.required' => 'Pilih minimal satu rapat yang akan dihapus.',
         ]);
 
+        $rapats = Rapat::whereIn('id', $data['ids'])
+            ->get(['id', 'undangan_path', 'notulensi_path', 'foto_rapat_path']);
+        $dokumenPaths = $rapats->flatMap(fn (Rapat $rapat) => [
+            $rapat->undangan_path,
+            $rapat->notulensi_path,
+            $rapat->foto_rapat_path,
+        ])->filter()->all();
+
         $jumlah = DB::transaction(function () use ($data) {
             Absensi::whereIn('rapat_id', $data['ids'])->delete();
 
             return Rapat::whereIn('id', $data['ids'])->delete();
         });
+
+        Storage::disk('local')->delete($dokumenPaths);
 
         return $this->kembaliKeDashboard($request)
             ->with('success', "{$jumlah} rapat berhasil dihapus.");

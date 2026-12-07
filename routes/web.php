@@ -58,6 +58,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'akun.aktif', 'ganti
     Route::post('/rapat', [AdminController::class, 'store'])->name('rapat.store');
     Route::get('/rapat/{id}', [AdminController::class, 'show'])->whereNumber('id')->name('rapat.show');
     Route::get('/rapat/{id}/pdf', [AdminController::class, 'exportPdf'])->whereNumber('id')->name('rapat.pdf');
+    Route::post('/rapat/{id}/dokumen/{jenis}', [AdminController::class, 'uploadDokumen'])
+        ->whereNumber('id')->whereIn('jenis', ['undangan', 'notulensi'])->name('rapat.dokumen.upload');
+    Route::get('/rapat/{id}/dokumen/{jenis}', [AdminController::class, 'downloadDokumen'])
+        ->whereNumber('id')->whereIn('jenis', ['undangan', 'notulensi', 'foto'])->name('rapat.dokumen.download');
     Route::get('/absensi/{id}/tanda-tangan', [AdminController::class, 'tandaTangan'])
         ->whereNumber('id')->name('absensi.ttd');
     Route::get('/absensi/{id}/foto', [AdminController::class, 'foto'])

@@ -29,6 +29,12 @@ class Rapat extends Model
         'minta_foto',
         'minta_email',
         'status',
+        'undangan_path',
+        'undangan_name',
+        'notulensi_path',
+        'notulensi_name',
+        'foto_rapat_path',
+        'foto_rapat_name',
     ];
 
     protected $casts = [
