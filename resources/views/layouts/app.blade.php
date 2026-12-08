@@ -20,7 +20,7 @@
                 <img src="{{ asset('images/logo_PSDKP.png') }}" alt="Logo" class="brand-logo-img">
                 <span class="lh-1">
                     <span class="d-block fw-bold fs-6">Sistem Presensi Rapat Digital</span>
-                    <small class="text-secondary fw-normal" style="font-size:.72rem">Pangkalan PSDKP Cilacap</small>
+                    <small class="text-secondary fw-normal" style="font-size:.72rem">Pangkalan PSDKP Kelas II Cilacap</small>
                 </span>
             </a>
             @auth
