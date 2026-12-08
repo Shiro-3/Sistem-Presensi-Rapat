@@ -19,7 +19,7 @@
         .kop .unit { font-size: 16px; line-height: 1.15; font-weight: bold; text-transform: uppercase; color: #0000ff; }
         .kop .alamat { font-size: 10px; line-height: 1.2; color: #333; }
         .kop .kontak1, .kop .kontak2 { font-size: 10px; line-height: 1.2; color: #333; }
-        .kop .biru { color: #0000ff; }
+        .kop .biru { color: #0000ff; font-style: italic; text-decoration: underline; }
 
         h1.judul { text-align: center; font-size: 13px; margin: 0 0 12px; text-transform: uppercase; text-decoration: underline; }
 
