@@ -1,9 +1,9 @@
-# Sistem Presensi Rapat Digital — Stasiun PSDKP Cilacap
+# Sistem Presensi Rapat Digital — Pangkalan PSDKP Kelas II Cilacap
 
 Aplikasi web untuk mencatat kehadiran peserta rapat secara digital. Admin membuat jadwal rapat lalu membagikan tautan presensi. Peserta mengisi biodata, menandatangani langsung di layar, dan (jika diminta admin) mengambil foto bukti kehadiran dari kamera perangkatnya. Rekap kehadiran dapat diunduh sebagai PDF berkop instansi.
 
 > Dokumen ini menjelaskan cara kerja, instalasi, konfigurasi, dan deploy aplikasi. Rancangan teknis dan antarmuka ada di [`Design.md`](Design.md).
-> Terakhir diperbarui: 23 November 2026.
+> Terakhir diperbarui: 28 Desember 2026.
 
 ## Daftar Isi
 
@@ -35,7 +35,7 @@ Aplikasi web untuk mencatat kehadiran peserta rapat secara digital. Admin membua
 | Filter status | Tab **Semua**, **Aktif**, dan **Selesai**. |
 | Jumlah hadir langsung | Angka peserta hadir diperbarui otomatis setiap 15 detik (berhenti saat tab tidak aktif). |
 | Bagikan tautan | Tombol Share menyalin tautan presensi ke clipboard dan menampilkan notifikasi. |
-| Form presensi | Nama lengkap, jabatan, dan unit kerja. |
+| Form presensi | Nama lengkap, jabatan, unit kerja, serta email jika diminta admin. |
 | Tanda tangan digital | Kanvas tanda tangan sentuh/mouse (`signature_pad`), disimpan sebagai gambar PNG. Selalu ada di setiap rapat. |
 | Foto bukti kehadiran | Muncul hanya jika admin mengaktifkannya untuk rapat tersebut. Diambil lewat kamera perangkat, dengan cadangan berupa tombol "Ambil dari perangkat". |
 | Presensi otomatis tertutup | Setelah jam selesai terlewati, form menampilkan "Presensi Ditutup". Pengecekan diulang saat data dikirim. |
@@ -45,10 +45,12 @@ Aplikasi web untuk mencatat kehadiran peserta rapat secara digital. Admin membua
 | Fitur | Keterangan |
 |---|---|
 | Dashboard | Statistik (total rapat, aktif, selesai, total kehadiran) dan daftar rapat dengan pencarian dan filter, 15 per halaman. |
-| Tambah rapat | Judul, tanggal, jam mulai, jam selesai, tipe lokasi (Daring, Luring, Daring & Luring), detail lokasi, dan saklar **Minta foto bukti kehadiran**. |
+| Tambah rapat | Judul, tanggal, jam mulai, jam selesai, tipe lokasi (Daring, Luring, Daring & Luring), detail lokasi, serta saklar **Minta foto bukti kehadiran** dan **Minta email**. |
 | Detail rapat | Informasi rapat, tombol salin tautan presensi, daftar peserta (25 per halaman), dan pratinjau tanda tangan serta foto dalam jendela modal. |
 | Unduh PDF | Daftar hadir resmi berkop instansi, siap cetak (A4 portrait). |
-| Hapus rapat | Hapus satu rapat atau beberapa sekaligus (kotak centang). Ada konfirmasi dan data kehadiran ikut terhapus. |
+| Dokumen rapat | Unggah atau ganti undangan dan notulensi dari halaman detail. Notulensi disertai foto bukti rapat. |
+| Akun | Admin dapat mengubah password sendiri. Super Admin dapat membuat dan mengelola akun pengguna. |
+| Hapus rapat | Super Admin dapat menghapus satu rapat atau beberapa sekaligus (kotak centang). Ada konfirmasi dan data kehadiran ikut terhapus. |
 
 ---
 
@@ -57,14 +59,14 @@ Aplikasi web untuk mencatat kehadiran peserta rapat secara digital. Admin membua
 | Lapisan | Teknologi |
 |---|---|
 | Framework | Laravel 13 (PHP 8.3 atau lebih baru) |
-| Tampilan | Blade, Bootstrap 5.3.3 dan Bootstrap Icons 1.11.3 (CDN), font Inter (Google Fonts), CSS kustom di `public/css/app.css` |
+| Tampilan | Blade, Bootstrap dan Bootstrap Icons lokal, font Inter lokal, CSS kustom di `public/css/app.css` |
 | Interaksi | JavaScript murni (tanpa framework JS) |
-| Tanda tangan | [`signature_pad`](https://github.com/szimek/signature_pad) 4.2.0 (CDN) |
+| Tanda tangan | `signature_pad` 4.2.0 dari `public/vendor/signature_pad/` |
 | PDF | [`barryvdh/laravel-dompdf`](https://github.com/barryvdh/laravel-dompdf) ^3.1 |
 | Database | MySQL (pengembangan lokal) dan PostgreSQL via Supabase (produksi) |
 | Hosting | Vercel (runtime container, FrankenPHP), file `Dockerfile.vercel` dan `vercel.json` |
 
-Aplikasi **tidak memerlukan Node.js atau proses build aset**, karena semua pustaka antarmuka dimuat lewat CDN. `package.json` dan `vite.config.js` adalah bawaan Laravel dan tidak dipakai.
+Aplikasi **tidak memerlukan Node.js atau proses build aset**, karena aset antarmuka tersedia di `public/vendor/`. `package.json` dan `vite.config.js` adalah bawaan Laravel dan tidak dipakai.
 
 ---
 
@@ -75,14 +77,16 @@ ADMIN                                           PESERTA
 ─────                                           ───────
 1. Login (/login)
 2. Tambah rapat (judul, jadwal, lokasi,
-   opsi foto bukti)
+   opsi foto dan email)
 3. Salin tautan presensi  ───────────────────►  4. Buka tautan (HP/laptop)
    (dibagikan lewat WhatsApp, grup, dsb.)       5. Isi nama, jabatan, unit kerja
+                                                   dan email jika diminta
                                                 6. Tanda tangan di kanvas
                                                 7. (Jika diminta) ambil foto
                                                 8. Kirim → "Presensi Berhasil"
 9. Pantau peserta di halaman detail rapat
-10. Unduh PDF rekap / hapus rapat bila perlu
+10. Unggah undangan atau notulensi beserta foto rapat bila diperlukan
+11. Unduh PDF rekap; Super Admin dapat menghapus rapat
 ```
 
 Peserta juga bisa masuk lewat katalog di halaman utama, lalu menekan **Isi Presensi** pada rapat yang berstatus Aktif.
@@ -100,6 +104,8 @@ Hanya berkas yang relevan dengan aplikasi (bukan seluruh bawaan Laravel):
 │   │   ├── Controllers/
 │   │   │   ├── AdminController.php      # dashboard, tambah/hapus rapat, detail, PDF, gambar TTD/foto
 │   │   │   ├── AuthController.php       # login dan logout admin
+│   │   │   ├── AkunController.php       # perubahan password sendiri
+│   │   │   ├── PenggunaController.php   # pengelolaan akun pengguna
 │   │   │   └── RapatController.php      # katalog, form presensi, simpan presensi, jumlah hadir
 │   │   └── Requests/
 │   │       ├── StorePresensiRequest.php # validasi presensi (TTD, foto bersyarat)
@@ -118,11 +124,12 @@ Hanya berkas yang relevan dengan aplikasi (bukan seluruh bawaan Laravel):
 │   └── seeders/AdminSeeder.php          # membuat akun admin dari .env
 ├── public/
 │   ├── css/app.css                      # design tokens dan komponen kustom
-│   └── images/                          # logo_PSDKP.png (header, favicon), Logo-KKP.png (kop PDF)
+│   ├── images/                          # logo header dan kop PDF
+│   └── vendor/                          # Bootstrap, ikon, Inter, signature_pad
 ├── resources/views/
 │   ├── layouts/app.blade.php            # kerangka halaman, header, toast
 │   ├── rapat/                           # index (katalog), form (presensi), ditutup
-│   ├── admin/                           # dashboard, create, show, pdf_rekap, _nav
+│   ├── admin/                           # dashboard, create, show, PDF, akun, pengguna
 │   └── auth/login.blade.php
 ├── routes/web.php
 ├── Dockerfile.vercel                    # resep image untuk Vercel
@@ -178,6 +185,10 @@ erDiagram
 | `jam_mulai`, `jam_selesai` | time | Jam selesai harus lebih besar dari jam mulai. |
 | `tipe_lokasi` | enum | `Daring`, `Luring`, `Daring & Luring` |
 | `detail_lokasi` | text | Alamat ruangan dan/atau tautan rapat daring |
+| `minta_email` | tinyint (0/1) | `1` jika email peserta diwajibkan. |
+| `undangan_path`, `undangan_name` | string, nullable | Lokasi dan nama file undangan. |
+| `notulensi_path`, `notulensi_name` | string, nullable | Lokasi dan nama file notulensi. |
+| `foto_rapat_path`, `foto_rapat_name` | string, nullable | Lokasi dan nama foto bukti rapat. |
 | `minta_foto` | tinyint (0/1) | `1` jika peserta wajib mengambil foto. Default `0`. |
 | `status` | enum | `aktif` atau `selesai`, default `aktif`. Status sebenarnya dihitung otomatis dari waktu (lihat [Aturan Bisnis](#aturan-bisnis)). |
 
@@ -187,9 +198,12 @@ erDiagram
 |---|---|---|
 | `rapat_id` | foreign key | Ke `rapats.id`, dengan `ON DELETE CASCADE` |
 | `nama_lengkap`, `jabatan`, `unit_kerja` | string | |
+| `email` | string, nullable | Diisi jika diminta pada rapat. |
 | `tanda_tangan` | longtext | Data URI gambar PNG (base64) |
 | `foto` | longtext, nullable | Data URI gambar JPEG (base64), hanya terisi jika rapat meminta foto |
 | `waktu_hadir` | datetime | Diisi saat data dikirim |
+
+Tabel `users` juga menyimpan `role`, `aktif` dan `wajib_ganti_password` untuk pengelolaan akun.
 
 Tabel bawaan Laravel yang ikut dipakai: `users` (akun admin), `sessions` (session login), `cache` dan `cache_locks` (cache dan pembatasan laju), `jobs` (antrean, tidak dipakai aktif), dan `migrations`.
 
@@ -229,6 +243,18 @@ Tabel bawaan Laravel yang ikut dipakai: `users` (akun admin), `sessions` (sessio
 | GET | `/admin/absensi/{id}/tanda-tangan` | `admin.absensi.ttd` | Menyajikan gambar tanda tangan |
 | GET | `/admin/absensi/{id}/foto` | `admin.absensi.foto` | Menyajikan foto bukti |
 
+Rute tambahan untuk akun dan dokumen
+
+| Method | URL | Fungsi |
+|---|---|---|
+| POST | `/admin/rapat/{id}/dokumen/{jenis}` | Unggah undangan atau notulensi |
+| GET | `/admin/rapat/{id}/dokumen/{jenis}` | Unduh undangan, notulensi atau foto rapat |
+| GET / PUT | `/admin/akun/password` | Ubah password sendiri |
+| GET | `/admin/pengguna`, `/admin/pengguna/create` | Daftar dan form pengguna |
+| POST | `/admin/pengguna` | Tambah pengguna |
+| GET / PUT | `/admin/pengguna/{pengguna}/edit` / `/admin/pengguna/{pengguna}` | Edit pengguna |
+| PUT | `/admin/pengguna/{pengguna}/password` | Atur ulang password |
+
 ---
 
 ## Aturan Bisnis
@@ -237,9 +263,9 @@ Tabel bawaan Laravel yang ikut dipakai: `users` (akun admin), `sessions` (sessio
 - **Presensi hanya untuk rapat aktif.** Rapat yang sudah selesai menolak form dan pengiriman data (halaman "Presensi Ditutup").
 - **Tanda tangan wajib** di setiap rapat. **Foto wajib** hanya jika rapat dibuat dengan saklar foto aktif. Validasi dilakukan di server, bukan hanya di browser.
 - **Pencegahan presensi ganda.** Peserta dengan nama lengkap dan unit kerja yang sama (tidak membedakan huruf besar-kecil) pada rapat yang sama akan ditolak.
-- **Pengaturan foto ditentukan saat rapat dibuat.** Saat ini belum ada fitur edit rapat.
+- **Pengaturan foto dan email ditentukan saat rapat dibuat.** Saat ini belum ada fitur edit rapat.
 - **Penghapusan rapat bersifat permanen.** Seluruh data kehadiran rapat tersebut (termasuk tanda tangan dan foto) ikut terhapus dalam satu transaksi.
-- **Akses admin.** Semua akun pada tabel `users` dapat masuk ke area admin. Tidak ada peran atau tingkatan hak akses, dan tidak ada halaman pendaftaran. Akun dibuat lewat seeder.
+- **Peran admin.** Admin mengelola rapat dan dokumen. Super Admin juga dapat menghapus rapat dan mengelola pengguna. Akun baru dan akun yang password-nya diatur ulang wajib mengganti password saat login berikutnya.
 
 ---
 
@@ -400,6 +426,10 @@ Agar tidak ada jeda error di situs yang sedang dipakai:
 
 Jangan mengubah migrasi yang sudah pernah dijalankan. Selalu buat migrasi baru.
 
+### Penyimpanan dokumen rapat
+
+Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Notulensi memerlukan foto JPG, PNG, atau WebP hingga 5 MB. File disimpan pada disk lokal di `storage/app/private`, sedangkan lokasi dan nama file disimpan di database. Disk container Vercel dapat bersifat sementara dan tidak dibagi antar-instance. Persistensi dokumen unggahan di produksi perlu disiapkan sebelum mengandalkan fitur ini.
+
 ### Catatan operasional
 
 Periksa kebijakan terbaru kedua layanan, karena dapat berubah:
@@ -451,6 +481,7 @@ Periksa kebijakan terbaru kedua layanan, karena dapat berubah:
 | Rapat langsung tampil "Selesai" atau jamnya meleset 7 jam | Zona waktu bukan `Asia/Jakarta`. Cek `config/app.php`, lalu `php artisan config:clear`. |
 | Nama hari dan bulan berbahasa Inggris | Set `APP_LOCALE=id`. |
 | Teks PDF berupa simbol aneh | Pakai font bawaan PDF (`Helvetica`, sudah menjadi pengaturan saat ini) dan bersihkan `storage/fonts`. |
+| Thumbnail tanda tangan memenuhi tabel atau area tanda tangan tampak terlalu besar | Pastikan `@stack('styles')` tersedia di `layouts/app.blade.php` agar CSS dari `@push('styles')` dimuat. |
 | Tanda tangan atau foto tidak tampil di PDF | Ekstensi PHP `gd` belum aktif. |
 | Tombol kamera tidak berfungsi | Halaman harus dibuka lewat HTTPS atau `localhost`, dan izin kamera harus diberikan. Gunakan "Ambil dari perangkat" sebagai cadangan. |
 | Kelas atau berkas tidak ditemukan hanya di server | Linux membedakan huruf besar-kecil. Pastikan nama folder dan berkas sesuai, misalnya `app/Models/Rapat.php`. |
@@ -466,7 +497,7 @@ Periksa kebijakan terbaru kedua layanan, karena dapat berubah:
 - Tanda tangan dan foto disimpan sebagai teks base64 di database. Sederhana dan kompatibel dengan hosting tanpa disk permanen, tetapi memperbesar ukuran database. Foto dikecilkan (maksimal 720 piksel, JPEG) sebelum dikirim.
 - Foto **tidak** dicantumkan di halaman daftar peserta admin secara langsung selain lewat pratinjau, dan di PDF hanya sebagai miniatur.
 - PDF dibuat saat tombol diklik. Rapat dengan peserta sangat banyak dapat mendekati batas waktu fungsi serverless.
-- Belum ada peran admin dan pengelolaan akun lewat antarmuka. Pengujian otomatis baru berupa contoh bawaan Laravel.
+- Pengelolaan pengguna tersedia untuk Super Admin. Dokumen rapat pada disk lokal memerlukan penyimpanan persisten untuk penggunaan produksi di container sementara.
 - Berkas `AGENTS.md`, `CLAUDE.md`, `package.json`, `vite.config.js`, `resources/js`, dan `database/database.sqlite` adalah bawaan Laravel dan tidak dipakai aplikasi.
 
 **Ide pengembangan**
@@ -475,7 +506,6 @@ Periksa kebijakan terbaru kedua layanan, karena dapat berubah:
 - Soft delete dengan tempat sampah.
 - Ekspor Excel dan filter rentang tanggal.
 - Kode QR tautan presensi untuk ditampilkan di layar atau proyektor.
-- Manajemen akun admin dan peran.
 - Penyimpanan foto dan tanda tangan di object storage.
 - Pengujian otomatis untuk alur presensi dan status rapat.
 
@@ -491,10 +521,13 @@ Urutan perkembangan utama proyek:
 4. Penyederhanaan data: penghapusan kolom penyelenggara dan NIP.
 5. Foto bukti kehadiran opsional per rapat, termasuk tampilan di halaman admin dan PDF.
 6. Penyempurnaan kop surat PDF (logo dan susunan baris).
-7. Penghapusan rapat satu per satu dan massal dari dashboard admin.
+7. Penghapusan rapat satu per satu dan massal oleh Super Admin.
+8. Email peserta opsional per rapat, pengelolaan akun dan peran admin, serta perubahan password.
+9. Unggah undangan, notulensi, dan foto bukti rapat.
+10. Bootstrap, ikon, Inter, dan signature_pad disajikan lokal. Stack CSS Blade dipulihkan agar thumbnail dan kanvas mengikuti ukuran halaman.
 
 ---
 
 ## Lisensi
 
-Aplikasi ini dikembangkan untuk kebutuhan Stasiun PSDKP Cilacap. Lisensi penggunaan belum ditetapkan. Framework Laravel dilisensikan di bawah [MIT](https://opensource.org/licenses/MIT).
+Aplikasi ini dikembangkan untuk kebutuhan Pangkalan PSDKP Kelas II Cilacap. Lisensi penggunaan belum ditetapkan. Framework Laravel dilisensikan di bawah [MIT](https://opensource.org/licenses/MIT).
