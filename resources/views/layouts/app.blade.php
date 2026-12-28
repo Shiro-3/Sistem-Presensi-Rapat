@@ -6,12 +6,9 @@
     <title>@yield('title', 'Beranda') | Sistem Absensi Rapat</title>
     <link rel="icon" type="image/png" href="{{ asset('images/logo_PSDKP.png') }}?v=1">
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
-    @stack('styles')
 </head>
 <body>
     <header class="navbar bg-white border-bottom sticky-top shadow-sm">
@@ -48,7 +45,7 @@
 
     <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3" id="toastWrap"></div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ asset('vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
     <script>
         // Toast global: showToast('Pesan', 'success' | 'danger' | 'dark')
         window.showToast = function (message, type = 'success') {

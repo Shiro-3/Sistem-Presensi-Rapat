@@ -154,7 +154,7 @@
 
 @if (! session('success'))
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/signature_pad@4.2.0/dist/signature_pad.umd.min.js"></script>
+<script src="{{ asset('vendor/signature_pad/signature_pad.umd.min.js') }}"></script>
 <script>
 (() => {
     const form    = document.getElementById('form-presensi');
