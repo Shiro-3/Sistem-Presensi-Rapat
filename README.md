@@ -428,7 +428,9 @@ Jangan mengubah migrasi yang sudah pernah dijalankan. Selalu buat migrasi baru.
 
 ### Penyimpanan dokumen rapat
 
-Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Notulensi memerlukan foto JPG, PNG, atau WebP hingga 5 MB. File disimpan pada disk lokal di `storage/app/private`, sedangkan lokasi dan nama file disimpan di database. Disk container Vercel dapat bersifat sementara dan tidak dibagi antar-instance. Persistensi dokumen unggahan di produksi perlu disiapkan sebelum mengandalkan fitur ini.
+Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Notulensi memerlukan foto JPG, PNG, atau WebP hingga 5 MB. Unggahan baru disimpan sebagai base64 di tabel `rapat_dokumen`. Metadata lokasi dan nama tetap dicatat di `rapats`. Penyimpanan ini menambah ukuran database.
+
+Jalankan migrasi sebelum menerapkan kode baru. Dokumen lama tetap dapat diunduh jika file lokalnya masih tersedia. Jika file hilang, gunakan **Ganti Undangan** atau **Ganti Notulensi** pada detail rapat untuk mengunggah salinan asli. Path saja tidak dapat memulihkan isi file.
 
 ### Catatan operasional
 
@@ -497,7 +499,7 @@ Periksa kebijakan terbaru kedua layanan, karena dapat berubah:
 - Tanda tangan dan foto disimpan sebagai teks base64 di database. Sederhana dan kompatibel dengan hosting tanpa disk permanen, tetapi memperbesar ukuran database. Foto dikecilkan (maksimal 720 piksel, JPEG) sebelum dikirim.
 - Foto **tidak** dicantumkan di halaman daftar peserta admin secara langsung selain lewat pratinjau, dan di PDF hanya sebagai miniatur.
 - PDF dibuat saat tombol diklik. Rapat dengan peserta sangat banyak dapat mendekati batas waktu fungsi serverless.
-- Pengelolaan pengguna tersedia untuk Super Admin. Dokumen rapat pada disk lokal memerlukan penyimpanan persisten untuk penggunaan produksi di container sementara.
+- Pengelolaan pengguna tersedia untuk Super Admin. Dokumen lama pada disk lokal perlu diunggah ulang jika file tidak tersedia.
 - Berkas `AGENTS.md`, `CLAUDE.md`, `package.json`, `vite.config.js`, `resources/js`, dan `database/database.sqlite` adalah bawaan Laravel dan tidak dipakai aplikasi.
 
 **Ide pengembangan**

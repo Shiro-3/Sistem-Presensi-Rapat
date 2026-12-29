@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreRapatRequest;
 use App\Models\Absensi;
 use App\Models\Rapat;
+use App\Models\RapatDokumen;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,6 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Throwable;
 
 class AdminController extends Controller
 {
@@ -124,54 +124,54 @@ class AdminController extends Controller
             'foto_rapat.max' => 'Ukuran foto maksimal 5 MB.',
         ]);
 
-        $rapat = Rapat::findOrFail($id);
         $file = $data['dokumen'];
-        $pathBaru = $file->store("rapat/{$rapat->id}/dokumen", 'local');
         $foto = $data['foto_rapat'] ?? null;
-        $fotoPathBaru = null;
-
-        if ($pathBaru === false) {
-            return back()
-                ->withInput(['jenis_dokumen' => $jenis])
-                ->withErrors(['dokumen' => 'Dokumen gagal disimpan. Silakan coba lagi.']);
-        }
-
-        if ($foto) {
-            $fotoPathBaru = $foto->store("rapat/{$rapat->id}/dokumen", 'local');
-
-            if ($fotoPathBaru === false) {
-                Storage::disk('local')->delete($pathBaru);
-
-                return back()
-                    ->withInput(['jenis_dokumen' => $jenis])
-                    ->withErrors(['foto_rapat' => 'Foto bukti gagal disimpan. Silakan coba lagi.']);
-            }
-        }
-
+        $baru = $this->siapkanDokumen($file, $id);
+        $fotoBaru = $foto ? $this->siapkanDokumen($foto, $id) : null;
         $namaAsli = $this->namaFileAman($file, "{$jenis}.{$file->extension()}");
-        $pathLama = $rapat->{$dokumen['path']};
-        $fotoPathLama = $jenis === 'notulensi' ? $rapat->foto_rapat_path : null;
 
-        try {
-            $rapat->{$dokumen['path']} = $pathBaru;
+        [$pathLama, $fotoPathLama] = DB::transaction(function () use ($id, $jenis, $dokumen, $baru, $fotoBaru, $foto, $namaAsli) {
+            $rapat = Rapat::lockForUpdate()->findOrFail($id);
+            $pathLama = $rapat->{$dokumen['path']};
+            $fotoPathLama = $jenis === 'notulensi' ? $rapat->foto_rapat_path : null;
+
+            RapatDokumen::updateOrCreate(['rapat_id' => $id, 'jenis' => $jenis], $baru);
+            $rapat->{$dokumen['path']} = $baru['path'];
             $rapat->{$dokumen['name']} = $namaAsli;
 
-            if ($foto) {
-                $rapat->foto_rapat_path = $fotoPathBaru;
+            if ($fotoBaru) {
+                RapatDokumen::updateOrCreate(['rapat_id' => $id, 'jenis' => 'foto'], $fotoBaru);
+                $rapat->foto_rapat_path = $fotoBaru['path'];
                 $rapat->foto_rapat_name = $this->namaFileAman($foto, "foto-rapat.{$foto->extension()}");
             }
 
             $rapat->save();
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete(array_filter([$pathBaru, $fotoPathBaru]));
-            throw $exception;
+            return [$pathLama, $fotoPathLama];
+        });
+
+        // Bersihkan salinan pada disk lama bila masih tersedia.
+        $lama = array_filter([$pathLama, $fotoPathLama]);
+        if ($lama) {
+            Storage::disk('local')->delete($lama);
         }
 
-        Storage::disk('local')->delete(array_filter([$pathLama, $fotoPathLama]));
-
         return redirect()
-            ->route('admin.rapat.show', $rapat->id)
+            ->route('admin.rapat.show', $id)
             ->with('success', "Dokumen {$dokumen['label']} berhasil diunggah.");
+    }
+
+    private function siapkanDokumen(UploadedFile $file, int $id): array
+    {
+        $isi = file_get_contents($file->getRealPath());
+        if ($isi === false) {
+            throw new \RuntimeException('File unggahan tidak dapat dibaca.');
+        }
+
+        return [
+            'path' => "rapat/{$id}/dokumen/" . Str::uuid() . '.' . $file->extension(),
+            'mime' => $file->getMimeType() ?: 'application/octet-stream',
+            'isi' => base64_encode($isi),
+        ];
     }
 
     /** Unduh salah satu dokumen yang terhubung ke rapat. */
@@ -183,6 +183,21 @@ class AdminController extends Controller
         $rapat = Rapat::findOrFail($id);
         $path = $rapat->{$dokumen['path']};
 
+        $tersimpan = RapatDokumen::where('rapat_id', $id)
+            ->where('jenis', $jenis)->where('path', $path)->first();
+        if ($tersimpan) {
+            $isi = base64_decode($tersimpan->isi, true);
+            abort_if($isi === false, 404);
+            $nama = $rapat->{$dokumen['name']} ?: basename($path);
+            $fallback = 'dokumen.' . pathinfo($path, PATHINFO_EXTENSION);
+            return response($isi, 200, [
+                'Content-Type' => $tersimpan->mime,
+                'Content-Disposition' => \Symfony\Component\HttpFoundation\HeaderUtils::makeDisposition('attachment', $nama, $fallback),
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
+        // Dokumen lama tetap dapat diunduh jika file lokalnya tersedia.
         abort_unless($path && Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->download($path, $rapat->{$dokumen['name']}, [

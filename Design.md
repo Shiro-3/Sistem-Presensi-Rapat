@@ -48,7 +48,7 @@ Dokumen ini menjelaskan **rancangan teknis dan antarmuka** aplikasi: arsitektur,
 2. **Tanpa hambatan bagi peserta.** Tidak ada akun, tidak ada instalasi. Satu tautan, satu form.
 3. **Sederhana dan bisa dirawat.** Laravel monolit dengan Blade, tanpa framework JavaScript dan tanpa proses build aset. Pustaka UI disajikan dari `public/vendor/`.
 4. **Server sebagai sumber kebenaran.** Setiap aturan penting (rapat aktif, foto wajib, validasi gambar) dicek ulang di server, bukan hanya di browser.
-5. **Hosting serverless.** Tanda tangan dan foto peserta disimpan di database. Dokumen rapat saat ini memakai disk lokal yang memerlukan penyimpanan persisten di produksi.
+5. **Hosting serverless.** Tanda tangan dan foto peserta disimpan di database. Unggahan dokumen rapat baru disimpan di database.
 6. **Privasi secara bawaan.** Tanda tangan dan foto hanya dapat dilihat admin yang login.
 
 ---
@@ -165,7 +165,7 @@ erDiagram
 | Status rapat | Kolom `status` hanya bernilai awal `aktif`. Status sebenarnya **dihitung** dari waktu. | Tidak perlu tugas terjadwal untuk menutup rapat. Status selalu akurat. |
 | Hapus rapat | Data peserta dihapus eksplisit dalam transaksi, selain `ON DELETE CASCADE` | Tidak ada data peserta yatim, dan penghapusan bersifat atomik. |
 | Email peserta | Kolom `minta_email` mengatur kewajiban email pada presensi. | Admin memilih kebutuhan saat membuat rapat. |
-| Dokumen rapat | Path dan nama undangan, notulensi, serta foto disimpan pada `rapats`. File berada di disk lokal. | Disk sementara pada hosting memerlukan solusi persistensi. |
+| Dokumen rapat | Path dan nama disimpan pada `rapats`. Isi unggahan baru disimpan sebagai base64 pada `rapat_dokumen`. | File bertahan saat instance aplikasi berganti, dengan konsekuensi ukuran database bertambah. |
 | Daftar peserta di admin | Kueri tidak memuat kolom gambar | Halaman tetap ringan. Gambar diambil per baris lewat rute khusus dan dimuat malas (`loading="lazy"`). |
 
 ### Kompatibilitas MySQL dan PostgreSQL
@@ -261,8 +261,8 @@ Foto dikecilkan sebelum masuk PDF agar ukuran file dan pemakaian memori tetap wa
 
 1. Admin membuka detail rapat dan memilih unggah undangan atau notulensi.
 2. Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Unggah notulensi juga memerlukan foto rapat JPG, PNG, atau WebP hingga 5 MB.
-3. File disimpan pada disk lokal dan nama serta path dicatat pada rapat. Unggahan pengganti menggantikan file sebelumnya.
-4. Admin dapat mengunduh file dari detail rapat. Penyimpanan lokal pada container sementara perlu dipertimbangkan saat deploy.
+3. Isi file disimpan pada tabel rapat_dokumen dan nama serta path dicatat pada rapat dalam transaksi. Unggahan pengganti menggantikan data sebelumnya.
+4. Admin dapat mengunduh atau mengganti file dari detail rapat. Dokumen lama menggunakan file lokal selama file tersebut masih tersedia.
 
 ### Hapus rapat (satu atau massal)
 
@@ -497,7 +497,7 @@ Ringkasan keputusan penting beserta pertimbangannya.
 - Verifikasi identitas peserta terbatas (lihat [Desain Keamanan](#desain-keamanan)).
 - Tanda tangan dan foto dalam database mempercepat pembengkakan ukuran data dibanding file terpisah.
 - PDF dibuat secara sinkron, sehingga rapat dengan peserta sangat banyak dapat mendekati batas waktu fungsi serverless.
-- Edit rapat dan soft delete belum tersedia. Dokumen pada disk lokal tidak dijamin persisten pada container sementara.
+- Edit rapat dan soft delete belum tersedia. File lama yang hilang dari disk lokal perlu diunggah ulang.
 
 **Arah pengembangan** (urutan kira-kira berdasarkan manfaat dan kemudahan)
 

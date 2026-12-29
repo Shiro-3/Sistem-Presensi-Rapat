@@ -43,20 +43,16 @@
                             data-url="{{ route('rapat.form', $rapat->slug) }}">
                         <i class="bi bi-link-45deg me-1"></i>Bagikan
                     </button>
-                    @unless ($rapat->undangan_path)
-                        <button type="button" class="btn btn-outline-primary btn-upload-dokumen"
-                                data-bs-toggle="modal" data-bs-target="#uploadDokumenModal"
-                                data-jenis="undangan" data-url="{{ route('admin.rapat.dokumen.upload', [$rapat->id, 'undangan']) }}">
-                            <i class="bi bi-upload me-1"></i>Undangan
-                        </button>
-                    @endunless
-                    @unless ($rapat->notulensi_path)
-                        <button type="button" class="btn btn-outline-primary btn-upload-dokumen"
-                                data-bs-toggle="modal" data-bs-target="#uploadDokumenModal"
-                                data-jenis="notulensi" data-url="{{ route('admin.rapat.dokumen.upload', [$rapat->id, 'notulensi']) }}">
-                            <i class="bi bi-upload me-1"></i>Notulensi
-                        </button>
-                    @endunless
+                    <button type="button" class="btn btn-outline-primary btn-upload-dokumen"
+                            data-bs-toggle="modal" data-bs-target="#uploadDokumenModal"
+                            data-jenis="undangan" data-url="{{ route('admin.rapat.dokumen.upload', [$rapat->id, 'undangan']) }}">
+                        <i class="bi bi-upload me-1"></i>{{ $rapat->undangan_path ? 'Ganti Undangan' : 'Undangan' }}
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-upload-dokumen"
+                            data-bs-toggle="modal" data-bs-target="#uploadDokumenModal"
+                            data-jenis="notulensi" data-url="{{ route('admin.rapat.dokumen.upload', [$rapat->id, 'notulensi']) }}">
+                        <i class="bi bi-upload me-1"></i>{{ $rapat->notulensi_path ? 'Ganti Notulensi' : 'Notulensi' }}
+                    </button>
                     @if ($rapat->undangan_path)
                         <a href="{{ route('admin.rapat.dokumen.download', [$rapat->id, 'undangan']) }}"
                            class="btn btn-outline-success" title="{{ $rapat->undangan_name }}">
