@@ -107,10 +107,10 @@ class AdminController extends Controller
     {
         $dokumen = self::DOKUMEN_RAPAT[$jenis] ?? abort(404);
         $rules = [
-            'dokumen' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+            'dokumen' => [$jenis === 'notulensi' ? 'required_without:foto_rapat' : 'required', 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
             'jenis_dokumen' => ['required', 'in:undangan,notulensi', "in:{$jenis}"],
             'foto_rapat' => $jenis === 'notulensi'
-                ? ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']
+                ? ['required_without:dokumen', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']
                 : ['prohibited'],
         ];
         $data = $request->validate($rules, [
@@ -118,46 +118,77 @@ class AdminController extends Controller
             'dokumen.file' => 'File yang dipilih tidak valid.',
             'dokumen.mimes' => 'Dokumen harus berformat PDF, DOC, atau DOCX.',
             'dokumen.max' => 'Ukuran dokumen maksimal 10 MB.',
-            'foto_rapat.required' => 'Pilih foto bukti rapat terlebih dahulu.',
+            'dokumen.required_without' => 'Pilih file notulensi atau foto bukti rapat.',
+            'foto_rapat.required_without' => 'Pilih file notulensi atau foto bukti rapat.',
             'foto_rapat.image' => 'File bukti harus berupa gambar.',
             'foto_rapat.mimes' => 'Foto bukti harus berformat JPG, PNG, atau WebP.',
             'foto_rapat.max' => 'Ukuran foto maksimal 5 MB.',
         ]);
 
-        $file = $data['dokumen'];
-        $foto = $data['foto_rapat'] ?? null;
-        $baru = $this->siapkanDokumen($file, $id);
-        $fotoBaru = $foto ? $this->siapkanDokumen($foto, $id) : null;
-        $namaAsli = $this->namaFileAman($file, "{$jenis}.{$file->extension()}");
+        $this->simpanBerkasRapat($id, [
+            $jenis => $data['dokumen'] ?? null,
+            'foto' => $data['foto_rapat'] ?? null,
+        ]);
 
-        [$pathLama, $fotoPathLama] = DB::transaction(function () use ($id, $jenis, $dokumen, $baru, $fotoBaru, $foto, $namaAsli) {
+        return redirect()->route('admin.rapat.show', $id)
+            ->with('success', 'Dokumen rapat berhasil diunggah.');
+    }
+
+    /** Kelola file rapat melalui satu formulir. */
+    public function simpanDokumenRapat(Request $request, int $id): RedirectResponse
+    {
+        $data = $request->validate([
+            'notulensi' => ['required_without_all:foto_rapat,undangan', 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+            'foto_rapat' => ['required_without_all:notulensi,undangan', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'undangan' => ['required_without_all:notulensi,foto_rapat', 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:10240'],
+        ], [
+            'notulensi.required_without_all' => 'Pilih minimal satu file untuk diunggah.',
+            'foto_rapat.required_without_all' => 'Pilih minimal satu file untuk diunggah.',
+            'undangan.required_without_all' => 'Pilih minimal satu file untuk diunggah.',
+            'notulensi.mimes' => 'Notulensi harus berformat PDF, DOC, atau DOCX.',
+            'undangan.mimes' => 'Undangan harus berformat PDF, DOC, atau DOCX.',
+            'foto_rapat.mimes' => 'Foto bukti harus berformat JPG, PNG, atau WebP.',
+        ]);
+
+        $this->simpanBerkasRapat($id, [
+            'notulensi' => $data['notulensi'] ?? null,
+            'foto' => $data['foto_rapat'] ?? null,
+            'undangan' => $data['undangan'] ?? null,
+        ]);
+
+        return redirect()->route('admin.rapat.show', $id)
+            ->with('success', 'Dokumen rapat berhasil disimpan.');
+    }
+
+    private function simpanBerkasRapat(int $id, array $files): void
+    {
+        $metadata = self::DOKUMEN_RAPAT + ['foto' => self::FOTO_RAPAT];
+        $baru = [];
+        foreach (array_filter($files) as $jenis => $file) {
+            $baru[$jenis] = [
+                'berkas' => $this->siapkanDokumen($file, $id),
+                'nama' => $this->namaFileAman($file, "{$jenis}.{$file->extension()}"),
+            ];
+        }
+
+        $lama = DB::transaction(function () use ($id, $metadata, $baru) {
             $rapat = Rapat::lockForUpdate()->findOrFail($id);
-            $pathLama = $rapat->{$dokumen['path']};
-            $fotoPathLama = $jenis === 'notulensi' ? $rapat->foto_rapat_path : null;
-
-            RapatDokumen::updateOrCreate(['rapat_id' => $id, 'jenis' => $jenis], $baru);
-            $rapat->{$dokumen['path']} = $baru['path'];
-            $rapat->{$dokumen['name']} = $namaAsli;
-
-            if ($fotoBaru) {
-                RapatDokumen::updateOrCreate(['rapat_id' => $id, 'jenis' => 'foto'], $fotoBaru);
-                $rapat->foto_rapat_path = $fotoBaru['path'];
-                $rapat->foto_rapat_name = $this->namaFileAman($foto, "foto-rapat.{$foto->extension()}");
+            $lama = [];
+            foreach ($baru as $jenis => $data) {
+                $kolom = $metadata[$jenis];
+                $lama[] = $rapat->{$kolom['path']};
+                RapatDokumen::updateOrCreate(['rapat_id' => $id, 'jenis' => $jenis], $data['berkas']);
+                $rapat->{$kolom['path']} = $data['berkas']['path'];
+                $rapat->{$kolom['name']} = $data['nama'];
             }
-
             $rapat->save();
-            return [$pathLama, $fotoPathLama];
+            return array_filter($lama);
         });
 
-        // Bersihkan salinan pada disk lama bila masih tersedia.
-        $lama = array_filter([$pathLama, $fotoPathLama]);
+        // Hapus salinan lama pada disk lokal bila masih tersedia.
         if ($lama) {
             Storage::disk('local')->delete($lama);
         }
-
-        return redirect()
-            ->route('admin.rapat.show', $id)
-            ->with('success', "Dokumen {$dokumen['label']} berhasil diunggah.");
     }
 
     private function siapkanDokumen(UploadedFile $file, int $id): array

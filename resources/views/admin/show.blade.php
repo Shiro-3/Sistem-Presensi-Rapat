@@ -43,33 +43,23 @@
                             data-url="{{ route('rapat.form', $rapat->slug) }}">
                         <i class="bi bi-link-45deg me-1"></i>Bagikan
                     </button>
-                    <button type="button" class="btn btn-outline-primary btn-upload-dokumen"
-                            data-bs-toggle="modal" data-bs-target="#uploadDokumenModal"
-                            data-jenis="undangan" data-url="{{ route('admin.rapat.dokumen.upload', [$rapat->id, 'undangan']) }}">
-                        <i class="bi bi-upload me-1"></i>{{ $rapat->undangan_path ? 'Ganti Undangan' : 'Undangan' }}
+                    <button type="button" class="btn btn-outline-primary"
+                            data-bs-toggle="modal" data-bs-target="#uploadDokumenModal">
+                        <i class="bi bi-file-earmark-text me-1"></i>Kelola Dokumen
                     </button>
-                    <button type="button" class="btn btn-outline-primary btn-upload-dokumen"
-                            data-bs-toggle="modal" data-bs-target="#uploadDokumenModal"
-                            data-jenis="notulensi" data-url="{{ route('admin.rapat.dokumen.upload', [$rapat->id, 'notulensi']) }}">
-                        <i class="bi bi-upload me-1"></i>{{ $rapat->notulensi_path ? 'Ganti Notulensi' : 'Notulensi' }}
-                    </button>
-                    @if ($rapat->undangan_path)
-                        <a href="{{ route('admin.rapat.dokumen.download', [$rapat->id, 'undangan']) }}"
-                           class="btn btn-outline-success" title="{{ $rapat->undangan_name }}">
-                            <i class="bi bi-download me-1"></i>Undangan
-                        </a>
-                    @endif
-                    @if ($rapat->notulensi_path)
-                        <a href="{{ route('admin.rapat.dokumen.download', [$rapat->id, 'notulensi']) }}"
-                           class="btn btn-outline-success" title="{{ $rapat->notulensi_name }}">
-                            <i class="bi bi-download me-1"></i>Notulensi
-                        </a>
-                    @endif
-                    @if ($rapat->foto_rapat_path)
-                        <a href="{{ route('admin.rapat.dokumen.download', [$rapat->id, 'foto']) }}"
-                           class="btn btn-outline-success" title="{{ $rapat->foto_rapat_name }}">
-                            <i class="bi bi-download me-1"></i>Foto Bukti
-                        </a>
+                    @php
+                        $dokumenUnduhan = [
+                            'undangan' => ['label' => 'Undangan', 'path' => $rapat->undangan_path, 'nama' => $rapat->undangan_name],
+                            'notulensi' => ['label' => 'Notulensi', 'path' => $rapat->notulensi_path, 'nama' => $rapat->notulensi_name],
+                            'foto' => ['label' => 'Foto Bukti Rapat', 'path' => $rapat->foto_rapat_path, 'nama' => $rapat->foto_rapat_name],
+                        ];
+                        $adaDokumen = collect($dokumenUnduhan)->contains(fn ($dokumen) => filled($dokumen['path']));
+                    @endphp
+                    @if ($adaDokumen)
+                        <button type="button" class="btn btn-outline-success"
+                                data-bs-toggle="modal" data-bs-target="#unduhDokumenModal">
+                            <i class="bi bi-download me-1"></i>Unduh Dokumen
+                        </button>
                     @endif
                     <a href="{{ route('admin.rapat.pdf', $rapat->id) }}" class="btn btn-danger">
                         <i class="bi bi-file-earmark-pdf me-1"></i>PDF
@@ -88,42 +78,78 @@
         </div>
     </div>
 
-    {{-- Unggah dokumen rapat --}}
-    <div class="modal fade" id="uploadDokumenModal" tabindex="-1" aria-labelledby="uploadDokumenTitle" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <form method="POST" id="formUploadDokumen" enctype="multipart/form-data">
-                    @csrf
-                    <input type="hidden" name="jenis_dokumen" id="jenisDokumen">
+    @if ($adaDokumen)
+        <div class="modal fade" id="unduhDokumenModal" tabindex="-1" aria-labelledby="unduhDokumenTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
                     <div class="modal-header">
-                        <h2 class="modal-title fs-6" id="uploadDokumenTitle">Unggah dokumen</h2>
+                        <h2 class="modal-title fs-6" id="unduhDokumenTitle">Unduh Dokumen Rapat</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
-                        <label for="dokumen" class="form-label" id="dokumenLabel">Pilih file</label>
-                        <input type="file" name="dokumen" id="dokumen"
-                               class="form-control @error('dokumen') is-invalid @enderror"
-                               accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                               aria-describedby="dokumenHelp @if($errors->has('dokumen')) dokumenError @endif" required>
-                        <div class="form-text" id="dokumenHelp">Format PDF, DOC, atau DOCX. Maksimal 10 MB.</div>
-                        @error('dokumen')
-                            <div class="invalid-feedback d-block" id="dokumenError" role="alert">{{ $message }}</div>
-                        @enderror
-                        <div class="mb-3 d-none" id="fotoRapatField">
-                            <label for="fotoRapat" class="form-label">Foto Bukti Rapat</label>
-                            <input type="file" name="foto_rapat" id="fotoRapat"
-                                   class="form-control @error('foto_rapat') is-invalid @enderror"
-                                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                                   aria-describedby="fotoRapatHelp @if($errors->has('foto_rapat')) fotoRapatError @endif">
-                            <div class="form-text" id="fotoRapatHelp">Format JPG, PNG, atau WebP. Maksimal 5 MB. Foto akan diunggah bersama notulensi.</div>
-                            @error('foto_rapat')
-                                <div class="invalid-feedback d-block" id="fotoRapatError" role="alert">{{ $message }}</div>
-                            @enderror
+                        <div class="list-group list-group-flush">
+                            @foreach ($dokumenUnduhan as $jenis => $dokumen)
+                                <div class="list-group-item d-flex align-items-center justify-content-between gap-3 px-0">
+                                    <div class="text-break">
+                                        <div class="fw-semibold">{{ $dokumen['label'] }}</div>
+                                        @if ($dokumen['path'] && $dokumen['nama'])
+                                            <small class="text-secondary">{{ $dokumen['nama'] }}</small>
+                                        @endif
+                                    </div>
+                                    @if ($dokumen['path'])
+                                        <a class="btn btn-outline-success btn-sm flex-shrink-0"
+                                           href="{{ route('admin.rapat.dokumen.download', [$rapat->id, $jenis]) }}"
+                                           aria-label="Unduh {{ $dokumen['label'] }}">
+                                            <i class="bi bi-download me-1"></i>Unduh
+                                        </a>
+                                    @else
+                                        <span class="small text-secondary flex-shrink-0">Belum diunggah</span>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
                     </div>
                     <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Kelola dokumen rapat --}}
+    <div class="modal fade" id="uploadDokumenModal" tabindex="-1" aria-labelledby="uploadDokumenTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="POST" action="{{ route('admin.rapat.dokumen.simpan', $rapat->id) }}"
+                      id="formUploadDokumen" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-header">
+                        <h2 class="modal-title fs-6" id="uploadDokumenTitle">Kelola Dokumen Rapat</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-secondary small">Pilih hanya file yang ingin diunggah atau diganti. File lain tetap tersimpan.</p>
+                        @foreach ([
+                            'undangan' => ['label' => 'File Undangan', 'accept' => '.pdf,.doc,.docx', 'help' => 'Format PDF, DOC, atau DOCX. Maksimal 10 MB.'],
+                            'notulensi' => ['label' => 'File Notulensi', 'accept' => '.pdf,.doc,.docx', 'help' => 'Format PDF, DOC, atau DOCX. Maksimal 10 MB.'],
+                            'foto_rapat' => ['label' => 'Foto Bukti Rapat', 'accept' => '.jpg,.jpeg,.png,.webp', 'help' => 'Format JPG, PNG, atau WebP. Maksimal 5 MB.'],
+                        ] as $field => $info)
+                            <div class="mb-3">
+                                <label for="file-{{ $field }}" class="form-label">{{ $info['label'] }}</label>
+                                <input type="file" name="{{ $field }}" id="file-{{ $field }}"
+                                       class="form-control @error($field) is-invalid @enderror"
+                                       accept="{{ $info['accept'] }}" aria-describedby="help-{{ $field }} @error($field) error-{{ $field }} @enderror">
+                                <div class="form-text" id="help-{{ $field }}">{{ $info['help'] }}</div>
+                                @error($field)
+                                    <div class="invalid-feedback d-block" id="error-{{ $field }}" role="alert">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-upload me-1"></i><span id="uploadSubmitLabel">Unggah File</span></button>
+                        <button type="submit" class="btn btn-primary"><i class=""></i>Simpan</button>
                     </div>
                 </form>
             </div>
@@ -211,53 +237,30 @@
 @endsection
 
 @push('scripts')
-@php
-    $uploadUrls = [
-        'undangan' => route('admin.rapat.dokumen.upload', [$rapat->id, 'undangan']),
-        'notulensi' => route('admin.rapat.dokumen.upload', [$rapat->id, 'notulensi']),
-    ];
-    $unggahGagal = $errors->has('dokumen') || $errors->has('foto_rapat');
-@endphp
 <script>
 (() => {
-    // Pilih endpoint dan label modal sesuai jenis dokumen rapat.
     const uploadModalElement = document.getElementById('uploadDokumenModal');
     const uploadModal = new bootstrap.Modal(uploadModalElement);
     const uploadForm = document.getElementById('formUploadDokumen');
-    const jenisInput = document.getElementById('jenisDokumen');
-    const uploadTitle = document.getElementById('uploadDokumenTitle');
-    const dokumenLabel = document.getElementById('dokumenLabel');
-    const fotoRapatField = document.getElementById('fotoRapatField');
-    const fotoRapatInput = document.getElementById('fotoRapat');
-    const uploadSubmitLabel = document.getElementById('uploadSubmitLabel');
-    const uploadUrls = @json($uploadUrls);
-    const labelJenis = { undangan: 'Undangan', notulensi: 'Notulensi' };
+    const files = [...uploadForm.querySelectorAll('input[type="file"]')];
+    const hapusPesanPilihan = () => files[0].setCustomValidity('');
 
-    function siapkanUnggah(jenis, url) {
-        if (!Object.hasOwn(labelJenis, jenis)) return false;
-
-        jenisInput.value = jenis;
-        uploadForm.action = url;
-        uploadTitle.textContent = `Unggah ${labelJenis[jenis]} Rapat`;
-        dokumenLabel.textContent = `File ${labelJenis[jenis]}`;
-        const unggahDenganFoto = jenis === 'notulensi';
-        fotoRapatField.classList.toggle('d-none', !unggahDenganFoto);
-        fotoRapatInput.required = unggahDenganFoto;
-        uploadSubmitLabel.textContent = unggahDenganFoto ? 'Unggah Notulensi' : 'Unggah File';
-        return true;
-    }
-
-    uploadModalElement.addEventListener('show.bs.modal', (event) => {
-        const trigger = event.relatedTarget;
-        if (trigger) siapkanUnggah(trigger.dataset.jenis, trigger.dataset.url);
+    files.forEach(input => input.addEventListener('change', hapusPesanPilihan));
+    uploadForm.addEventListener('submit', (event) => {
+        if (!files.some(input => input.files.length)) {
+            event.preventDefault();
+            files[0].setCustomValidity('Pilih minimal satu file untuk diunggah.');
+            files[0].reportValidity();
+        }
+    });
+    uploadModalElement.addEventListener('hidden.bs.modal', () => {
+        uploadForm.reset();
+        hapusPesanPilihan();
     });
 
-    // Buka kembali dialog jika validasi server menolak unggahan.
-    const unggahGagal = @json($unggahGagal);
-    const jenisSebelumnya = @json(old('jenis_dokumen'));
-    if (unggahGagal && uploadUrls[jenisSebelumnya] && siapkanUnggah(jenisSebelumnya, uploadUrls[jenisSebelumnya])) {
+    @if ($errors->has('notulensi') || $errors->has('foto_rapat') || $errors->has('undangan'))
         uploadModal.show();
-    }
+    @endif
 
     // Pratinjau tanda tangan / foto
     const modal = new bootstrap.Modal(document.getElementById('previewModal'));

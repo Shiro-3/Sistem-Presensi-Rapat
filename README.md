@@ -48,7 +48,7 @@ Aplikasi web untuk mencatat kehadiran peserta rapat secara digital. Admin membua
 | Tambah rapat | Judul, tanggal, jam mulai, jam selesai, tipe lokasi (Daring, Luring, Daring & Luring), detail lokasi, serta saklar **Minta foto bukti kehadiran** dan **Minta email**. |
 | Detail rapat | Informasi rapat, tombol salin tautan presensi, daftar peserta (25 per halaman), dan pratinjau tanda tangan serta foto dalam jendela modal. |
 | Unduh PDF | Daftar hadir resmi berkop instansi, siap cetak (A4 portrait). |
-| Dokumen rapat | Unggah atau ganti undangan dan notulensi dari halaman detail. Notulensi disertai foto bukti rapat. |
+| Dokumen rapat | Unggah atau ganti undangan dan notulensi dari halaman detail. Tombol Kelola Dokumen membuka satu modal untuk notulensi, foto bukti, dan undangan. Pilih hanya file yang ingin diganti. Unduh Dokumen membuka modal unduhan per file jika minimal satu dokumen tercatat. |
 | Akun | Admin dapat mengubah password sendiri. Super Admin dapat membuat dan mengelola akun pengguna. |
 | Hapus rapat | Super Admin dapat menghapus satu rapat atau beberapa sekaligus (kotak centang). Ada konfirmasi dan data kehadiran ikut terhapus. |
 
@@ -85,7 +85,7 @@ ADMIN                                           PESERTA
                                                 7. (Jika diminta) ambil foto
                                                 8. Kirim → "Presensi Berhasil"
 9. Pantau peserta di halaman detail rapat
-10. Unggah undangan atau notulensi beserta foto rapat bila diperlukan
+10. Unggah undangan atau notulensi atau foto rapat sesuai kebutuhan
 11. Unduh PDF rekap; Super Admin dapat menghapus rapat
 ```
 
@@ -247,6 +247,7 @@ Rute tambahan untuk akun dan dokumen
 
 | Method | URL | Fungsi |
 |---|---|---|
+| POST | `/admin/rapat/{id}/dokumen` | Simpan satu atau beberapa file dokumen rapat |
 | POST | `/admin/rapat/{id}/dokumen/{jenis}` | Unggah undangan atau notulensi |
 | GET | `/admin/rapat/{id}/dokumen/{jenis}` | Unduh undangan, notulensi atau foto rapat |
 | GET / PUT | `/admin/akun/password` | Ubah password sendiri |
@@ -428,7 +429,7 @@ Jangan mengubah migrasi yang sudah pernah dijalankan. Selalu buat migrasi baru.
 
 ### Penyimpanan dokumen rapat
 
-Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Notulensi memerlukan foto JPG, PNG, atau WebP hingga 5 MB. Unggahan baru disimpan sebagai base64 di tabel `rapat_dokumen`. Metadata lokasi dan nama tetap dicatat di `rapats`. Penyimpanan ini menambah ukuran database.
+Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Foto rapat menerima JPG, PNG, atau WebP hingga 5 MB dan dapat diunggah terpisah dari notulensi. Unggahan baru disimpan sebagai base64 di tabel `rapat_dokumen`. Metadata lokasi dan nama tetap dicatat di `rapats`. Penyimpanan ini menambah ukuran database.
 
 Jalankan migrasi sebelum menerapkan kode baru. Dokumen lama tetap dapat diunduh jika file lokalnya masih tersedia. Jika file hilang, gunakan **Ganti Undangan** atau **Ganti Notulensi** pada detail rapat untuk mengunggah salinan asli. Path saja tidak dapat memulihkan isi file.
 

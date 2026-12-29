@@ -259,10 +259,10 @@ Foto dikecilkan sebelum masuk PDF agar ukuran file dan pemakaian memori tetap wa
 
 ### Dokumen rapat
 
-1. Admin membuka detail rapat dan memilih unggah undangan atau notulensi.
-2. Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Unggah notulensi juga memerlukan foto rapat JPG, PNG, atau WebP hingga 5 MB.
+1. Admin membuka detail rapat dan memilih Kelola Dokumen. Modal menampilkan notulensi, foto bukti, dan undangan.
+2. Undangan dan notulensi menerima PDF, DOC, atau DOCX hingga 10 MB. Foto rapat menerima JPG, PNG, atau WebP hingga 5 MB. Pilih minimal satu dari tiga file. File yang tidak dipilih tetap tersimpan.
 3. Isi file disimpan pada tabel rapat_dokumen dan nama serta path dicatat pada rapat dalam transaksi. Unggahan pengganti menggantikan data sebelumnya.
-4. Admin dapat mengunduh atau mengganti file dari detail rapat. Dokumen lama menggunakan file lokal selama file tersebut masih tersedia.
+4. Tombol Unduh Dokumen muncul jika minimal satu file tercatat. Modal menyediakan unduhan per file dan menampilkan status Belum diunggah untuk file lain. Dokumen lama menggunakan file lokal selama file tersebut masih tersedia.
 
 ### Hapus rapat (satu atau massal)
 
